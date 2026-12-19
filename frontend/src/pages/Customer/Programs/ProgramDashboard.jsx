@@ -212,6 +212,34 @@ export default function ProgramDashboard() {
   const panelTimer = useRef(null);
   useEffect(() => () => clearTimeout(panelTimer.current), []);
 
+  // ⏲️ An open Add Progress / Past Logs panel closes by itself after 5 minutes
+  // with no activity inside it — typing, tapping or scrolling there resets the
+  // clock, so a half-filled form is never lost in the middle of entry.
+  const PANEL_IDLE_MS = 5 * 60 * 1000;
+  const idleTimer = useRef(null);
+  const anyPanelOpen = showProgress || showReport;
+  const armPanelIdle = () => {
+    clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => {
+      setShowProgress(false);
+      setShowReport(false);
+    }, PANEL_IDLE_MS);
+  };
+  useEffect(() => {
+    if (!anyPanelOpen) {
+      clearTimeout(idleTimer.current);
+      return undefined;
+    }
+    idleTimer.current = setTimeout(() => {
+      setShowProgress(false);
+      setShowReport(false);
+    }, PANEL_IDLE_MS);
+    return () => clearTimeout(idleTimer.current);
+  }, [anyPanelOpen, PANEL_IDLE_MS]);
+  const bumpPanelIdle = () => {
+    if (anyPanelOpen) armPanelIdle();
+  };
+
   // Add Progress / Past Logs: only one open at a time. Opening one first
   // closes the other smoothly (300ms), then expands the new one.
   const togglePanel = (which) => {
@@ -703,7 +731,13 @@ export default function ProgramDashboard() {
           {/* ══════════════════════════════════════════════════ */}
           {/* 📈 INLINE ADD-PROGRESS (animated expand)            */}
           {/* ══════════════════════════════════════════════════ */}
-          <div>
+          <div
+            onPointerDown={bumpPanelIdle}
+            onKeyDown={bumpPanelIdle}
+            onInput={bumpPanelIdle}
+            onWheel={bumpPanelIdle}
+            onTouchMove={bumpPanelIdle}
+          >
           <div
             ref={progressRef}
             className={`grid transition-all duration-300 ease-in-out ${
